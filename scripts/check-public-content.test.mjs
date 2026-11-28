@@ -11,7 +11,6 @@ function fixture(files, { defaultStatus = true } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'portfolio-public-content-'));
   const source = join(root, '80-Public-Portfolio');
   mkdirSync(source, { recursive: true });
-  writeFileSync(join(source, 'published.json'), '[]\n');
   for (const [path, content] of Object.entries(files)) {
     const sourcePath = path
       .replace(/^src\/content\/public\//, '80-Public-Portfolio/records/')
@@ -35,15 +34,14 @@ function run(root) {
   });
 }
 
-test('rejects a release list that names a missing private-source record', () => {
+test('rejects a published fixture record', () => {
   const root = fixture({
-    'src/content/public/pages/home.md': `---\nid: pages/home\nslug: home\ntitle: Home\n---\n\nPublic copy.\n`,
+    'src/content/public/pages/home.md': `---\nid: pages/home\nslug: home\ntitle: Home\npublication_status: published\nfixture_only: true\n---\n\nPublic copy.\n`,
   });
   try {
-    writeFileSync(join(root, '80-Public-Portfolio/published.json'), '["pages/missing"]\n');
     const result = run(root);
     assert.notEqual(result.status, 0);
-    assert.match(result.stderr, /Published record does not exist/);
+    assert.match(result.stderr, /Fixture record cannot be published/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -51,11 +49,10 @@ test('rejects a release list that names a missing private-source record', () => 
 
 test('rejects a published record that links to an unpublished route', () => {
   const root = fixture({
-    'src/content/public/pages/home.md': `---\nid: pages/home\nslug: home\ntitle: Home\n---\n\n[Other](/projects/other).\n`,
+    'src/content/public/pages/home.md': `---\nid: pages/home\nslug: home\ntitle: Home\npublication_status: published\n---\n\n[Other](/projects/other).\n`,
     'src/content/public/projects/other.md': `---\nid: projects/other\nslug: /projects/other\ntitle: Other\ndescription: Other project\ncontent_kind: project\nproject_group: templates\n---\n`,
   });
   try {
-    writeFileSync(join(root, '80-Public-Portfolio/published.json'), '["pages/home"]\n');
     const result = run(root);
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, /links to an unpublished route/);
@@ -70,6 +67,7 @@ test('accepts a minimal direct public record', () => {
 id: pages/home
 slug: home
 title: Home
+publication_status: published
 ---
 
 Public copy.
@@ -79,6 +77,45 @@ Public copy.
     const result = run(root);
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /Public content check passed/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('rejects a published record with an unpublished relation', () => {
+  const root = fixture({
+    'src/content/public/projects/one.md': `---
+id: projects/one
+slug: /projects/one
+title: One
+description: One project
+content_kind: project
+project_group: templates
+publication_status: published
+public_relations:
+  - relation: related_to
+    target: projects/two
+---
+
+Public copy.
+`,
+    'src/content/public/projects/two.md': `---
+id: projects/two
+slug: /projects/two
+title: Two
+description: Two project
+content_kind: project
+project_group: templates
+publication_status: ready
+---
+
+Editorial copy.
+`,
+  });
+  try {
+    const result = run(root);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /Production relation projects\/two is not visible/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

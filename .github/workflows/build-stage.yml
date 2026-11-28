@@ -23,7 +23,6 @@ jobs:
           for collection in pages work projects contributions credentials writing sketches knowledge social; do
             mkdir -p "$PORTFOLIO_SOURCE_ROOT/records/$collection"
           done
-          printf '[]\n' > "$PORTFOLIO_SOURCE_ROOT/published.json"
 
       - name: Setup Node.js
         uses: actions/setup-node@v3

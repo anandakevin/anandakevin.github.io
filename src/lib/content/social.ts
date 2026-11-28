@@ -1,5 +1,5 @@
 import { getCollection } from 'astro:content';
-import { isFixtureMode, isPublicIdApproved, isRecordVisible } from './publication';
+import { isFixtureMode, isRecordVisible } from './publication';
 import type { PublicMedia } from '../public-contract';
 
 export type SocialPostRecord = {
@@ -18,9 +18,7 @@ export type SocialPostRecord = {
 
 export async function getSocialPosts(): Promise<SocialPostRecord[]> {
   if (isFixtureMode) return [];
-  const records = (await getCollection('social')).filter(
-    (entry) => isPublicIdApproved(entry.data.id) && isRecordVisible(entry.data),
-  );
+  const records = (await getCollection('social')).filter((entry) => isRecordVisible(entry.data));
   return records.map((record) => ({
     id: record.data.id,
     title: record.data.title,

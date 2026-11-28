@@ -2,7 +2,7 @@ import { getCollection } from 'astro:content';
 import type { CollectionEntry } from 'astro:content';
 import type { ContributionDuration, ContributionSignal, PublicContent } from '../public-contract';
 import { entryToPublicContent, type PublicCollection } from './mappers';
-import { isFixtureMode, isPublicIdApproved, isRecordVisible } from './publication';
+import { isFixtureMode, isRecordVisible } from './publication';
 import { fixtureContent } from '../../data/fixtures';
 
 const COLLECTION_NAMES: PublicCollection[] = [
@@ -231,11 +231,7 @@ export async function getCollectionEntries<C extends PublicCollection>(
 ): Promise<CollectionEntry<C>[]> {
   const entries = await getCollection(name);
   if (isFixtureMode) return entries;
-  return entries.filter(
-    (entry) =>
-      isPublicIdApproved(entry.data.id) &&
-      isRecordVisible(entry.data as Pick<PublicContent, 'publication_status'>),
-  );
+  return entries.filter((entry) => isRecordVisible(entry.data));
 }
 
 export async function loadPublicRecords(): Promise<PublicContent[]> {
@@ -246,7 +242,7 @@ export async function loadPublicRecords(): Promise<PublicContent[]> {
   }
   const socialPosts = isFixtureMode
     ? []
-    : (await getCollection('social')).filter((entry) => isPublicIdApproved(entry.data.id));
+    : (await getCollection('social')).filter((entry) => isRecordVisible(entry.data));
   return deriveContributionSignals(deriveReverseRelations(attachSocialLinks(records, socialPosts)));
 }
 

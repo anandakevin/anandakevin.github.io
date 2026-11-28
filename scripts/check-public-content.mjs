@@ -132,22 +132,12 @@ const ids = new Set();
 const slugs = new Set();
 const primary = records.filter((record) => primaryNamespaces.has(record.id.split('/')[0]));
 const byId = new Map(records.map((record) => [record.id, record]));
-const publishedPath = resolve(sourceRoot, 'published.json');
-const publishedList = JSON.parse(readFileSync(publishedPath, 'utf8'));
-if (!Array.isArray(publishedList) || publishedList.some((id) => typeof id !== 'string'))
-  throw new Error('Portfolio published.json must be an array of record IDs.');
-if (new Set(publishedList).size !== publishedList.length)
-  throw new Error('Portfolio published.json contains duplicate IDs.');
-for (const id of publishedList) {
-  const record = byId.get(id);
-  if (!record) throw new Error(`Published record does not exist: ${id}`);
+const publishedRecords = records.filter((record) => record.meta.publication_status === 'published');
+for (const record of publishedRecords) {
   if (record.meta.fixture_only === true)
-    throw new Error(`Fixture record cannot be published: ${id}`);
-  if (!['ready', 'published'].includes(record.meta.publication_status)) {
-    throw new Error(`Published record is not ready: ${id}`);
-  }
+    throw new Error(`Fixture record cannot be published: ${record.id}`);
 }
-const publishedIds = new Set(publishedList);
+const publishedIds = new Set(publishedRecords.map((record) => record.id));
 const fieldNoteOrders = new Map();
 const knowledgeDomainAreaPaths = new Map();
 

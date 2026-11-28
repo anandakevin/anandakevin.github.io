@@ -7,14 +7,14 @@ folder with a read-only deploy key stored as `PORTFOLIO_VAULT_READ_KEY` in the
 portfolio repository's Actions secrets. The workflow never commits private
 records into the public site repository.
 
-`npm run content:check` validates records, references, and `published.json`.
-The production build includes only IDs listed there and only their referenced
-media and sketches. The list starts empty until editorial release is approved.
+`npm run content:check` validates records, publication statuses and references.
+Production includes only records with `publication_status: published` and their
+referenced media and sketches. `ready` is editorial readiness, not release.
 
 ## Production (GitHub Pages)
 
 - **Workflow:** `.github/workflows/build-prod.yml` on push to `main` and daily at 03:17 UTC.
-- **Content dispatch:** the Second Brain can dispatch this workflow on `main` when `80-Public-Portfolio/records/**`, `80-Public-Portfolio/public/**`, or `80-Public-Portfolio/published.json` changes. The dispatcher is disabled until this production architecture is promoted and its owner provisions the credential. It uses the native `workflow_dispatch` API; the portfolio workflow still retrieves and validates the source, renders, selects assets, and deploys.
+- **Content dispatch:** the Second Brain can dispatch this workflow on `main` when `80-Public-Portfolio/records/**` or `80-Public-Portfolio/public/**` changes. The dispatcher is disabled until this production architecture is promoted and its owner provisions the credential. It uses the native `workflow_dispatch` API; the portfolio workflow still retrieves and validates the source, renders, selects assets, and deploys.
 - **Concurrency:** production runs share one queue (`portfolio-production-deploy`); they do not cancel an active deployment or replace queued builds.
 - **Build:** private sparse checkout → `npm run lint` → `npm run content:check` → `npm test` → `npm run type-check` → `npm run build`.
 - **Artifact:** static `dist/` deployed via GitHub Pages (`deploy-pages`).
@@ -51,7 +51,7 @@ with GitHub's API error when a request is rejected.
 
 ### Manual publishing
 
-`npm run build:publish` uses the same approved IDs and assets as production.
+`npm run build:publish` uses the same published records and assets as production.
 `npm run deploy:publish` runs checks and produces that artifact; `npm run publish`
 also sends `dist/` through the configured `gh-pages` publisher.
 

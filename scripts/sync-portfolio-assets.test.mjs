@@ -7,18 +7,17 @@ import test from 'node:test';
 
 const script = resolve(new URL('./sync-portfolio-assets.mjs', import.meta.url).pathname);
 
-test('production stages only media referenced by approved records', () => {
+test('production stages only published media and removes preview assets', () => {
   const root = mkdtempSync(join(tmpdir(), 'portfolio-asset-gate-'));
   const source = join(root, 'source');
   const records = join(source, 'records/projects');
   const media = join(source, 'public/media/projects');
   mkdirSync(records, { recursive: true });
   mkdirSync(media, { recursive: true });
-  writeFileSync(join(source, 'published.json'), '["projects/approved"]\n');
-  for (const id of ['approved', 'private']) {
+  for (const id of ['published', 'ready', 'review', 'draft']) {
     writeFileSync(
       join(records, `${id}.md`),
-      `---\nid: projects/${id}\npublication_status: ${id === 'approved' ? 'ready' : 'draft'}\nmedia:\n  - path: /media/projects/${id}.jpg\n---\n`,
+      `---\nid: projects/${id}\npublication_status: ${id}\nmedia:\n  - path: /media/projects/${id}.jpg\n---\n`,
     );
     writeFileSync(join(media, `${id}.jpg`), id);
   }
@@ -30,7 +29,9 @@ test('production stages only media referenced by approved records', () => {
       encoding: 'utf8',
     });
     assert.equal(preview.status, 0, preview.stderr);
-    assert.equal(readFileSync(join(root, 'public/media/projects/private.jpg'), 'utf8'), 'private');
+    for (const status of ['draft', 'review', 'ready', 'published']) {
+      assert.equal(readFileSync(join(root, `public/media/projects/${status}.jpg`), 'utf8'), status);
+    }
 
     const production = spawnSync(process.execPath, [script, 'production'], {
       cwd: root,
@@ -38,11 +39,10 @@ test('production stages only media referenced by approved records', () => {
       encoding: 'utf8',
     });
     assert.equal(production.status, 0, production.stderr);
-    assert.equal(
-      readFileSync(join(root, 'public/media/projects/approved.jpg'), 'utf8'),
-      'approved',
-    );
-    assert.equal(existsSync(join(root, 'public/media/projects/private.jpg')), false);
+    assert.equal(readFileSync(join(root, 'public/media/projects/published.jpg'), 'utf8'), 'published');
+    for (const status of ['draft', 'review', 'ready']) {
+      assert.equal(existsSync(join(root, `public/media/projects/${status}.jpg`)), false);
+    }
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
