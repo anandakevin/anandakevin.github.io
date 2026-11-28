@@ -24,21 +24,11 @@ const sourceRoot = resolve(
 const recordsRoot = resolve(sourceRoot, 'records');
 const sourcePublic = resolve(sourceRoot, 'public');
 const sitePublic = resolve('public');
-const manifestPath = resolve(sourceRoot, 'published.json');
 
-if (!existsSync(recordsRoot) || !existsSync(sourcePublic) || !existsSync(manifestPath)) {
+if (!existsSync(recordsRoot) || !existsSync(sourcePublic)) {
   throw new Error('Private portfolio source is missing.');
 }
 const realSourcePublic = realpathSync(sourcePublic);
-
-const publishedList = JSON.parse(readFileSync(manifestPath, 'utf8'));
-if (!Array.isArray(publishedList) || publishedList.some((id) => typeof id !== 'string')) {
-  throw new Error('Portfolio published.json must be an array of record IDs.');
-}
-const published = new Set(publishedList);
-if (published.size !== publishedList.length) {
-  throw new Error('Portfolio published.json contains duplicate IDs.');
-}
 
 function walk(directory) {
   return readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
@@ -58,19 +48,19 @@ for (const path of walk(recordsRoot).filter((path) => path.endsWith('.md'))) {
   records.set(id, meta);
 }
 
-for (const id of published) {
-  const record = records.get(id);
-  if (!record) throw new Error(`Published record does not exist: ${id}`);
-  if (!['ready', 'published'].includes(record.publication_status)) {
-    throw new Error(`Published record is not ready: ${id}`);
+for (const [id, meta] of records) {
+  if (!['draft', 'review', 'ready', 'published'].includes(meta.publication_status)) {
+    throw new Error(`Invalid publication status: ${id}`);
+  }
+  if (meta.publication_status === 'published' && meta.fixture_only === true) {
+    throw new Error(`Fixture record cannot be published: ${id}`);
   }
 }
 
 const assetPaths = new Set();
-for (const [id, meta] of records) {
+for (const meta of records.values()) {
   if (mode === 'fixtures') continue;
-  if (mode === 'production' && !published.has(id)) continue;
-  if (mode === 'production' && !['ready', 'published'].includes(meta.publication_status)) continue;
+  if (mode === 'production' && meta.publication_status !== 'published') continue;
   for (const media of meta.media ?? []) assetPaths.add(media.path);
   if (meta.sketch_source) assetPaths.add(meta.sketch_source);
 }

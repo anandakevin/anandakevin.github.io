@@ -18,16 +18,17 @@ It reads the private source from the sibling
 `../second-brain/80-Public-Portfolio` checkout locally. Set
 `PORTFOLIO_SOURCE_ROOT` when the repositories are checked out elsewhere. CI
 sparsely checks out only `80-Public-Portfolio` and sets that variable to its
-checkout path. Builds fail when the source or `published.json` is missing.
+checkout path. Builds fail when the source records are missing.
 
 Every record in the private source must declare `publication_status` as
 `draft`, `review`, `ready`, or `published`. Local preview includes every
-status. Production and manual publish builds include only IDs listed in
-`published.json`, and those records must also be `ready` or `published`.
+status. Production and manual publish builds include only records with
+`publication_status: published`. `draft`, `review`, and `ready` are preview-only.
+Markdown metadata is the single publication authority.
 Private owner notes do not belong in this source folder; keep them in their
 normal Second Brain owners.
-`published.json` starts empty because migration is not editorial approval.
-Production stages only assets referenced by selected records. A preview build
+Production stages only assets referenced by published records; fixture-only
+records cannot be published. Published dependencies must also be published. A preview build
 may include the backlog and its media, so its artifact is for local review.
 
 Private Obsidian owner notes remain separate from this portfolio source. When a
@@ -35,8 +36,8 @@ private note becomes a public candidate, extract a public-safe record into this
 folder; the site reads only this source folder, never the private owner note.
 An owner may
 link to an approved public record through an HTTPS `public_sources` URL. Review
-wording, evidence, attribution, permissions, and media before adding an ID to
-`published.json`. Published HTML and assets are public even though the content
+wording, evidence, attribution, permissions, and media before setting
+`publication_status: published`. Published HTML and assets are public even though the content
 Git repository is private.
 
 External Medium and DEV writing is provider-owned and never copied into this
