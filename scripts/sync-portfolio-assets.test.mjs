@@ -29,7 +29,9 @@ test('production stages only published media and removes preview assets', () => 
       encoding: 'utf8',
     });
     assert.equal(preview.status, 0, preview.stderr);
-    assert.equal(readFileSync(join(root, 'public/media/projects/draft.jpg'), 'utf8'), 'draft');
+    for (const status of ['draft', 'review', 'ready', 'published']) {
+      assert.equal(readFileSync(join(root, `public/media/projects/${status}.jpg`), 'utf8'), status);
+    }
 
     const production = spawnSync(process.execPath, [script, 'production'], {
       cwd: root,
@@ -37,10 +39,7 @@ test('production stages only published media and removes preview assets', () => 
       encoding: 'utf8',
     });
     assert.equal(production.status, 0, production.stderr);
-    assert.equal(
-      readFileSync(join(root, 'public/media/projects/published.jpg'), 'utf8'),
-      'published',
-    );
+    assert.equal(readFileSync(join(root, 'public/media/projects/published.jpg'), 'utf8'), 'published');
     for (const status of ['draft', 'review', 'ready']) {
       assert.equal(existsSync(join(root, `public/media/projects/${status}.jpg`)), false);
     }
