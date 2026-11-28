@@ -67,6 +67,7 @@ test('accepts a minimal direct public record', () => {
 id: pages/home
 slug: home
 title: Home
+publication_status: published
 ---
 
 Public copy.
@@ -76,6 +77,45 @@ Public copy.
     const result = run(root);
     assert.equal(result.status, 0, result.stderr);
     assert.match(result.stdout, /Public content check passed/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('rejects a published record with an unpublished relation', () => {
+  const root = fixture({
+    'src/content/public/projects/one.md': `---
+id: projects/one
+slug: /projects/one
+title: One
+description: One project
+content_kind: project
+project_group: templates
+publication_status: published
+public_relations:
+  - relation: related_to
+    target: projects/two
+---
+
+Public copy.
+`,
+    'src/content/public/projects/two.md': `---
+id: projects/two
+slug: /projects/two
+title: Two
+description: Two project
+content_kind: project
+project_group: templates
+publication_status: ready
+---
+
+Editorial copy.
+`,
+  });
+  try {
+    const result = run(root);
+    assert.notEqual(result.status, 0);
+    assert.match(result.stderr, /Production relation projects\/two is not visible/);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
