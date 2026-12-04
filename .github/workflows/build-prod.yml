@@ -13,6 +13,7 @@ concurrency:
   queue: max
 
 permissions:
+  actions: read
   contents: write
   pages: write
   id-token: write
@@ -22,6 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       PORTFOLIO_SOURCE_ROOT: .private/second-brain/80-Public-Portfolio
+      PAGES_ARTIFACT_NAME: github-pages-${{ github.run_id }}-${{ github.run_attempt }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -75,10 +77,47 @@ jobs:
         uses: actions/configure-pages@v4
 
       - name: Upload artifact
+        id: upload
         uses: actions/upload-pages-artifact@v3
         with:
+          name: ${{ env.PAGES_ARTIFACT_NAME }}
           path: './dist'
+
+      - name: Wait for Pages artifact visibility
+        uses: actions/github-script@v7
+        timeout-minutes: 2
+        env:
+          EXPECTED_ARTIFACT_ID: ${{ steps.upload.outputs.artifact_id }}
+        with:
+          script: |
+            const name = process.env.PAGES_ARTIFACT_NAME;
+            const expectedId = process.env.EXPECTED_ARTIFACT_ID;
+            if (!expectedId) throw new Error('Pages upload did not return an artifact ID.');
+            for (let attempt = 1; attempt <= 12; attempt++) {
+              const { data } = await github.rest.actions.listWorkflowRunArtifacts({
+                ...context.repo,
+                run_id: context.runId,
+                name
+              });
+              const matches = data.artifacts.filter(artifact => artifact.name === name);
+              if (matches.length > 1 || data.total_count > 1) {
+                throw new Error(`Multiple artifacts found for ${name}.`);
+              }
+              if (matches.length === 1) {
+                const artifact = matches[0];
+                if (String(artifact.id) !== expectedId || artifact.expired) {
+                  throw new Error(`Unexpected or expired artifact for ${name}.`);
+                }
+                core.info(`Pages artifact ${name} (${expectedId}) is visible.`);
+                return;
+              }
+              core.info(`Waiting for ${name} (${attempt}/12).`);
+              if (attempt < 12) await new Promise(resolve => setTimeout(resolve, 5000));
+            }
+            throw new Error(`Pages artifact ${name} (${expectedId}) did not become visible.`);
 
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ env.PAGES_ARTIFACT_NAME }}
